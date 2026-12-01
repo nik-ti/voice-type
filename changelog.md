@@ -2,6 +2,12 @@
 
 Notable VoiceType changes, newest first. Earlier history is summarized from the git log.
 
+## 2026-12-01 — Faster long dictation (transcript lookahead)
+- Changed: Polished mode no longer writes the reply strictly one token at a time. Most cleaned text copies the dictation, so the app guesses the next 16 tokens from the transcript and the model checks them in one step, keeping the part it agrees with. Output is the same text plain generation writes.
+- Verified: 42-case comparison (two new long dictations added): all 42 outputs identical to plain generation, 41/42 pass (same "Me and Sarah" miss). Mean 1.18 s → 0.85 s; long takes 4.8 → 1.4 s (88 words), 4.3 → 2.8 s, 5.9 → 3.6 s (117 words). Memory test: 0 MB growth, 20 takes in 19.2 s.
+- Found: the reported slowness was not the old memory leak (GPU cache stayed at 0 MB over 13 days). Long takes are slow because the model rewrites every word, at about 20 words per second; the Mac's full swap (7.8 of 8 GB) adds variance.
+- Remaining: each check step costs about 3 single-token steps on the pinned MLX version, and edits that insert punctuation make the guesses lose their place, so very long takes are still several seconds.
+
 ## 2026-11-17 — Polished mode: model decides, not rules; upgrade to Qwen3 8B
 - Changed: Polished mode sends the raw recognized speech to the model with instructions and worked examples. The model now owns grammar, numbers, lists and paragraphs. Removed the regex list detector, spoken-correction and grammar pre-passes, paragraph splitter, filename rules and the 14-check validator that threw away good model edits (the cause of "the 1st part"). Regular mode is unchanged, and Polished falls back to it.
 - Changed: switched the model from Qwen3 4B Instruct to Qwen3 8B after a 40-case comparison (4B, 8B, Gemma 3 12B). The fixed instructions are cached between takes, so 8B averages about 0.95 s per take. The waiting limit now grows with length (3 s + 50 ms/word, max 12 s) instead of a flat 4 s.

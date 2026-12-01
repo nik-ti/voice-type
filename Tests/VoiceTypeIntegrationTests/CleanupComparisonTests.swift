@@ -18,6 +18,8 @@ final class CleanupComparisonTests: XCTestCase {
     }
 
     static let examples: [Example] = [
+        Example(name: "long-slow-report", transcript: "So I've been using it for a bit and it's quite slow now. The text cleanup works great for the most part, although sometimes it does kind of eat one of the words, especially when it's a simple phrase, like maybe two words. I think it's trying to clean up, but sometimes I'm literally trying to just say something. But you know, sure, the cleanup for now is fine. The main problem is how slow it is, especially when the text is a little longer, just like now.", mustContain: ["quite slow", "maybe two words", "literally trying to just say something", "the main problem is how slow it is", "just like now"], mustNotContain: [], isList: false),
+        Example(name: "long-changelog-note", transcript: "Okay so here's what changed this week. The polished mode now sends the raw recognized speech to the model and the model owns grammar numbers lists and paragraphs. We removed the regex list detector, the spoken correction pass and the validator that kept throwing away good edits. We also switched from the four B model to the eight B model after testing forty cases, and the waiting limit now grows with the length of the dictation instead of being a flat four seconds. What's left is checking it with a real microphone for a couple of days and seeing whether long takes still feel slow, because honestly that's the part I care about the most right now.", mustContain: ["regex list detector", "validator", "cases", "real microphone", "care about the most"], mustNotContain: [], isList: false),
         Example(name: "user-first-part", transcript: "And by the way, I as I'm typing it right now, it's still pretty slow, I would say. Well, that last sentence was pretty fast. Okay. The first part was slow.", mustContain: ["the first part", "by the way", "i would say"], mustNotContain: ["1st"], isList: false),
         Example(name: "ordinal-prose", transcript: "I think the second option is better than the first one.", mustContain: ["second option", "first one"], mustNotContain: ["2nd", "1st"], isList: false),
         Example(name: "number-one-priority", transcript: "My number one priority this week is getting the app shipped.", mustContain: ["number one priority"], mustNotContain: [], isList: false),
@@ -76,7 +78,8 @@ final class CleanupComparisonTests: XCTestCase {
             throw XCTSkip("Opt-in: VOICETYPE_CLEANUP_EVAL=1 and VOICETYPE_METALLIB")
         }
         let modelName = environment["VOICETYPE_EVAL_MODEL"] ?? "8b"
-        let pipeline = "model-first"
+        let useLookahead = environment["VOICETYPE_EVAL_DECODER"] != "plain"
+        let pipeline = useLookahead ? "lookahead" : "model-first"
         let configuration: ModelConfiguration
         switch modelName {
         case "4b": configuration = ModelConfiguration(id: "mlx-community/Qwen3-4B-Instruct-2507-4bit")
@@ -94,7 +97,7 @@ final class CleanupComparisonTests: XCTestCase {
         XCTAssertTrue(files.changeCurrentDirectoryPath(directory.path))
         defer { _ = files.changeCurrentDirectoryPath(previousDirectory); try? files.removeItem(at: directory) }
 
-        let model = LLMService(modelConfiguration: configuration, minimumWait: .seconds(30))
+        let model = LLMService(modelConfiguration: configuration, minimumWait: .seconds(30), useTranscriptLookahead: useLookahead)
         model.setEnabled(true)
         defer { model.setEnabled(false) }
         let loadDeadline = ContinuousClock.now.advanced(by: .seconds(1800))

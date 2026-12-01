@@ -1,5 +1,6 @@
 // Loads the local Polished-mode model and turns raw recognized speech into finished text with it.
 // A single worker owns inference through GPU completion, and the wait grows with the length of the take.
+// Replies are written with transcript lookahead (TranscriptLookaheadGenerator), which checks copied words in chunks.
 import Foundation
 import MLX
 import MLXLLM
@@ -32,6 +33,7 @@ class LLMService: ObservableObject {
 
     private let modelConfiguration: ModelConfiguration
     private let minimumWait: Duration
+    private let useTranscriptLookahead: Bool
     private(set) var lastFallbackReason: String?
 
     private let chattyPrefixes = [
@@ -39,9 +41,11 @@ class LLMService: ObservableObject {
         "here is the text", "here's the text", "cleaned text:", "corrected text:",
     ]
 
-    init(modelConfiguration: ModelConfiguration? = nil, minimumWait: Duration = .seconds(3)) {
+    init(modelConfiguration: ModelConfiguration? = nil, minimumWait: Duration = .seconds(3),
+         useTranscriptLookahead: Bool = true) {
         self.modelConfiguration = modelConfiguration ?? Self.defaultModelConfiguration
         self.minimumWait = minimumWait
+        self.useTranscriptLookahead = useTranscriptLookahead
         Memory.cacheLimit = Self.gpuBufferCacheLimit
     }
 
@@ -104,7 +108,7 @@ class LLMService: ObservableObject {
             // Warmup also reads the instructions once, so the first real take only reads its transcript.
             let output = await worker.run(timeout: .seconds(10)) {
                 try await Self.generate(container: container, messages: CleanupInstructions.chat(for: "Hello."),
-                                        maxTokens: 1, promptCache: promptCache)
+                                        maxTokens: 1, promptCache: promptCache, useLookahead: false)
             }
             PipelineTiming.event(output == nil ? "polish_warmup_deferred" : "polish_warmup_complete")
         }
@@ -135,9 +139,11 @@ class LLMService: ObservableObject {
         let wordCount = rawTranscript.split(whereSeparator: \.isWhitespace).count
         lastModelUse = ContinuousClock.now
         let promptCache = self.promptCache
+        let useLookahead = useTranscriptLookahead
         let output = await worker.run(timeout: waitLimit(forWords: wordCount)) {
             try await Self.generate(container: container, messages: CleanupInstructions.chat(for: rawTranscript),
-                                    maxTokens: min(1024, max(wordCount * 3 + 24, 64)), promptCache: promptCache)
+                                    maxTokens: min(1024, max(wordCount * 3 + 24, 64)), promptCache: promptCache,
+                                    useLookahead: useLookahead)
         }
         guard let output, !Task.isCancelled else {
             lastFallbackReason = Task.isCancelled ? "cancelled" : "deadline_or_generation_error"
@@ -153,7 +159,8 @@ class LLMService: ObservableObject {
     }
 
     nonisolated private static func generate(container: ModelContainer, messages: [Chat.Message],
-                                             maxTokens: Int, promptCache: InstructionPromptCache) async throws -> String {
+                                             maxTokens: Int, promptCache: InstructionPromptCache,
+                                             useLookahead: Bool) async throws -> String {
         try Task.checkCancellation()
         return try await container.perform { (context: ModelContext) async throws -> String in
             let input = UserInput(chat: messages, additionalContext: ["enable_thinking": false])
@@ -184,6 +191,21 @@ class LLMService: ObservableObject {
                 Memory.clearCache()
             }
             try Task.checkCancellation()
+            if useLookahead {
+                let transcriptTokens = modelInput.text.tokens.asType(.int32).asArray(Int32.self).map(Int.init)
+                var stopTokens = context.configuration.eosTokenIds
+                if let eos = context.tokenizer.eosTokenId { stopTokens.insert(eos) }
+                if let unknown = context.tokenizer.unknownTokenId { stopTokens.insert(unknown) }
+                for token in context.configuration.extraEOSTokens {
+                    if let id = context.tokenizer.convertTokenToId(token) { stopTokens.insert(id) }
+                }
+                if let result = try TranscriptLookaheadGenerator.generate(
+                    model: context.model, input: modelInput, cache: cache, transcriptTokens: transcriptTokens,
+                    maxTokens: maxTokens, stopTokens: stopTokens) {
+                    PipelineTiming.event("polish_lookahead tokens=\(result.tokens.count) model_steps=\(result.modelSteps) prompt_s=\(String(format: "%.2f", result.promptSeconds)) writing_s=\(String(format: "%.2f", result.writingSeconds))")
+                    return context.tokenizer.decode(tokens: result.tokens)
+                }
+            }
             let iterator = try TokenIterator(input: modelInput, model: context.model, cache: cache, parameters: parameters)
             // Prefill may ignore cancellation; keep the gate closed until it completes.
             try Task.checkCancellation()

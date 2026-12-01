@@ -30,6 +30,7 @@ FAILURE:
 - Polished answers, obeys or replies to dictated questions and instructions instead of typing them.
 - Polished translates Russian into English, or drops words that carry meaning or tone ("maybe", "I think", "by the way").
 - The shipped Polished model passes fewer than all but two of the cleanup comparison cases.
+- Transcript lookahead changes any comparison output compared with plain generation (`VOICETYPE_EVAL_DECODER=plain`), or grows GPU memory across takes.
 - Model/rules results are mislabeled, fallback has no reason, or stronger-model speed is claimed without running it on this Mac.
 - Regular-mode normalization turns an unambiguous duration such as "ten second video" into an ordinal such as "12th video", or a duration fix damages a genuine ordinal.
 - Clear spoken enumeration ("number one… number two…", "first… second… third…") stays a prose block or loses an item; an ordinary sentence ("my number one priority", "first I went to the store and then…") becomes a list.
@@ -74,7 +75,7 @@ Quality continuation: run failing real-model grammar/correction checks; improve 
 
 ## How to run and test
 - Tests: `swift test --disable-automatic-resolution`
-- Cleanup comparison (real model, 40 cases, writes `.build/cleanup-eval/<model>-model-first.json`): `VOICETYPE_CLEANUP_EVAL=1 VOICETYPE_METALLIB=/Applications/VoiceType.app/Contents/Resources/mlx-swift_Cmlx.bundle/default.metallib swift test --filter CleanupComparisonTests`; optional `VOICETYPE_EVAL_MODEL=8b|4b|gemma12b`.
+- Cleanup comparison (real model, 40 cases, writes `.build/cleanup-eval/<model>-model-first.json`): `VOICETYPE_CLEANUP_EVAL=1 VOICETYPE_METALLIB=/Applications/VoiceType.app/Contents/Resources/mlx-swift_Cmlx.bundle/default.metallib swift test --filter CleanupComparisonTests`; optional `VOICETYPE_EVAL_MODEL=8b|4b|gemma12b`; `VOICETYPE_EVAL_DECODER=plain` measures word-by-word generation for comparison.
 - Memory check: same variables with `VOICETYPE_POLISH_QUALITY=1 … --filter PolishMemoryTests`.
 - Recorded-file replay: `VOICETYPE_SPEECH_QUALITY=/absolute/directory/with/english.aiff/russian.aiff/technical.aiff swift test --filter SpeechQualityTests`; `VOICETYPE_SPEECH_ENCODER=original` compares the earlier encoder. Generate the public technical fixture with `say -v Samantha -o technical.aiff 'spec dot pie file.'`.
 - Installed-model smoke test: `VOICETYPE_MODEL_SMOKE=1 VOICETYPE_METALLIB=/Applications/VoiceType.app/Contents/Resources/mlx-swift_Cmlx.bundle/default.metallib VOICETYPE_SMOKE_AUDIO=/tmp/voicetype-smoke.aiff swift test --skip-build --filter LocalModelSmokeTests`
