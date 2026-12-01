@@ -108,7 +108,7 @@ class LLMService: ObservableObject {
             // Warmup also reads the instructions once, so the first real take only reads its transcript.
             let output = await worker.run(timeout: .seconds(10)) {
                 try await Self.generate(container: container, messages: CleanupInstructions.chat(for: "Hello."),
-                                        maxTokens: 1, promptCache: promptCache, useLookahead: false)
+                                        maxTokens: 1, promptCache: promptCache, useLookahead: false, transcript: "Hello.")
             }
             PipelineTiming.event(output == nil ? "polish_warmup_deferred" : "polish_warmup_complete")
         }
@@ -143,7 +143,7 @@ class LLMService: ObservableObject {
         let output = await worker.run(timeout: waitLimit(forWords: wordCount)) {
             try await Self.generate(container: container, messages: CleanupInstructions.chat(for: rawTranscript),
                                     maxTokens: min(1024, max(wordCount * 3 + 24, 64)), promptCache: promptCache,
-                                    useLookahead: useLookahead)
+                                    useLookahead: useLookahead, transcript: rawTranscript)
         }
         guard let output, !Task.isCancelled else {
             lastFallbackReason = Task.isCancelled ? "cancelled" : "deadline_or_generation_error"
@@ -160,7 +160,7 @@ class LLMService: ObservableObject {
 
     nonisolated private static func generate(container: ModelContainer, messages: [Chat.Message],
                                              maxTokens: Int, promptCache: InstructionPromptCache,
-                                             useLookahead: Bool) async throws -> String {
+                                             useLookahead: Bool, transcript: String) async throws -> String {
         try Task.checkCancellation()
         return try await container.perform { (context: ModelContext) async throws -> String in
             let input = UserInput(chat: messages, additionalContext: ["enable_thinking": false])
@@ -192,7 +192,8 @@ class LLMService: ObservableObject {
             }
             try Task.checkCancellation()
             if useLookahead {
-                let transcriptTokens = modelInput.text.tokens.asType(.int32).asArray(Int32.self).map(Int.init)
+                // Guess only from the dictated words, not the chat markers around them.
+                let transcriptTokens = context.tokenizer.encode(text: transcript, addSpecialTokens: false)
                 var stopTokens = context.configuration.eosTokenIds
                 if let eos = context.tokenizer.eosTokenId { stopTokens.insert(eos) }
                 if let unknown = context.tokenizer.unknownTokenId { stopTokens.insert(unknown) }
@@ -201,7 +202,8 @@ class LLMService: ObservableObject {
                 }
                 if let result = try TranscriptLookaheadGenerator.generate(
                     model: context.model, input: modelInput, cache: cache, transcriptTokens: transcriptTokens,
-                    maxTokens: maxTokens, stopTokens: stopTokens) {
+                    maxTokens: maxTokens, stopTokens: stopTokens,
+                    isPunctuation: PunctuationTokens(tokenizer: context.tokenizer).contains) {
                     PipelineTiming.event("polish_lookahead tokens=\(result.tokens.count) model_steps=\(result.modelSteps) prompt_s=\(String(format: "%.2f", result.promptSeconds)) writing_s=\(String(format: "%.2f", result.writingSeconds))")
                     return context.tokenizer.decode(tokens: result.tokens)
                 }
@@ -242,5 +244,22 @@ class LLMService: ObservableObject {
             cleaned = String(cleaned[cleaned.index(after: colon)...]).trimmingCharacters(in: .whitespacesAndNewlines)
         }
         return cleaned
+    }
+}
+
+/// Remembers which token ids decode to nothing but punctuation or whitespace (",", ".", "\n\n").
+private final class PunctuationTokens {
+    private let tokenizer: any Tokenizer
+    private var known: [Int: Bool] = [:]
+    private static let ignorable = CharacterSet.punctuationCharacters.union(.whitespacesAndNewlines).union(.symbols)
+
+    init(tokenizer: any Tokenizer) { self.tokenizer = tokenizer }
+
+    func contains(_ token: Int) -> Bool {
+        if let answer = known[token] { return answer }
+        let text = tokenizer.decode(tokens: [token])
+        let answer = text.unicodeScalars.allSatisfy { Self.ignorable.contains($0) }
+        known[token] = answer
+        return answer
     }
 }

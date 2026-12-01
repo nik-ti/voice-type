@@ -2,6 +2,11 @@
 
 Notable VoiceType changes, newest first. Earlier history is summarized from the git log.
 
+## 2026-12-01 (later) — Smarter lookahead guessing; live draft tried and dropped
+- Changed: guesses come only from the dictated words (not the chat markers), and finding our place in the transcript ignores punctuation, so a comma the model adds no longer loses it. Guess size is all-or-one: 32 tokens after a hit, 1 after a miss, because on this Mac checking 8–33 tokens costs the same (~120 ms) while 1–2 costs a plain step (~45 ms).
+- Verified: all 42 comparison outputs identical to plain generation; mean 0.85 s → 0.63 s; 88 words 1.4 → 0.8 s, 117 words 3.6 → 1.85 s (plain was 4.8 s and 5.9 s). Memory test 0 MB growth.
+- Tried and not shipped: a live draft that cleaned settled words while recording and served as guesses for the final pass. Outputs were identical but speed matched the improved lookahead (mean 0.64 vs 0.63 s), so it was removed rather than add background GPU work to every recording. Partial-recording transcripts have few sentence ends, so drafting had to cut by word count.
+
 ## 2026-12-01 — Faster long dictation (transcript lookahead)
 - Changed: Polished mode no longer writes the reply strictly one token at a time. Most cleaned text copies the dictation, so the app guesses the next 16 tokens from the transcript and the model checks them in one step, keeping the part it agrees with. Output is the same text plain generation writes.
 - Verified: 42-case comparison (two new long dictations added): all 42 outputs identical to plain generation, 41/42 pass (same "Me and Sarah" miss). Mean 1.18 s → 0.85 s; long takes 4.8 → 1.4 s (88 words), 4.3 → 2.8 s, 5.9 → 3.6 s (117 words). Memory test: 0 MB growth, 20 takes in 19.2 s.
