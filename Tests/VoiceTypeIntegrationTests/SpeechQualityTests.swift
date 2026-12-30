@@ -31,8 +31,8 @@ final class SpeechQualityTests: XCTestCase {
         guard let directory = ProcessInfo.processInfo.environment["VOICETYPE_SPEECH_QUALITY"] else {
             throw XCTSkip("Opt-in: supply a directory with english.aiff and russian.aiff fixtures")
         }
-        let precision: ParakeetEncoderPrecision = ProcessInfo.processInfo.environment["VOICETYPE_SPEECH_ENCODER"] == "original" ? .int8 : .int8V2
-        let recognizer = TranscriptionService(encoderPrecision: precision)
+        let modelVersion: AsrModelVersion = ProcessInfo.processInfo.environment["VOICETYPE_SPEECH_MODEL"] == "v3" ? .v3 : .ultra
+        let recognizer = TranscriptionService(modelVersion: modelVersion)
         try await recognizer.loadModels()
         let cases = [
             ("english", ["send", "microsoft", "tuesday", "thursday", "adobe", "design"]),

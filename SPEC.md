@@ -43,9 +43,9 @@ FAILURE:
 - MANUAL: real microphone, Bluetooth, app focus, and idle/sleep latency require a live desktop session; record verification limits explicitly.
 
 ## Built on top of
-- Existing pinned FluidAudio 0.15.7 (Apache-2.0): local ASR and audio conversion. Avoid a dependency upgrade during repair.
+- FluidAudio 0.18.8 (Apache-2.0): local ASR and audio conversion. Updated from 0.15.7 on 2026-12-30 with the user's approval, to replace Parakeet v3 with Parakeet Ultra, which measured better on this Mac (`docs/DICTATION_QUALITY.md`).
 - Existing pinned MLX Swift / MLX Swift LM (MIT): inference; use generateTask and await GPU completion for cleanup.
-- Qwen3 8B 4-bit (Apache-2.0): local Polished model selected on 2026-11-17 over Qwen3 4B Instruct 2507 and Gemma 3 12B on the same cleanup cases; no dependency upgrades. Existing FluidAudio `.int8V2` selects a rebuilt Parakeet v3 encoder without changing the recognizer architecture.
+- Qwen3 8B 4-bit (Apache-2.0): local Polished model selected on 2026-11-17 over Qwen3 4B Instruct 2507 and Gemma 3 12B on the same cleanup cases; no dependency upgrades.
 - Swift concurrency and Apple ProcessInfo: separate deadline delivery from worker lifetime; scope user-initiated activity to active work.
 - Research: https://github.com/ml-explore/mlx-swift-lm/blob/main/skills/mlx-swift-lm/references/generation.md
 - Research: https://forums.swift.org/t/does-taskgroup-cancelall-require-active-co-operation-to-finish-properly/75057
@@ -77,7 +77,7 @@ Quality continuation: run failing real-model grammar/correction checks; improve 
 - Tests: `swift test --disable-automatic-resolution`
 - Cleanup comparison (real model, 40 cases, writes `.build/cleanup-eval/<model>-model-first.json`): `VOICETYPE_CLEANUP_EVAL=1 VOICETYPE_METALLIB=/Applications/VoiceType.app/Contents/Resources/mlx-swift_Cmlx.bundle/default.metallib swift test --filter CleanupComparisonTests`; optional `VOICETYPE_EVAL_MODEL=8b|4b|gemma12b`; `VOICETYPE_EVAL_DECODER=plain` measures word-by-word generation for comparison.
 - Memory check: same variables with `VOICETYPE_POLISH_QUALITY=1 … --filter PolishMemoryTests`.
-- Recorded-file replay: `VOICETYPE_SPEECH_QUALITY=/absolute/directory/with/english.aiff/russian.aiff/technical.aiff swift test --filter SpeechQualityTests`; `VOICETYPE_SPEECH_ENCODER=original` compares the earlier encoder. Generate the public technical fixture with `say -v Samantha -o technical.aiff 'spec dot pie file.'`.
+- Recorded-file replay: `VOICETYPE_SPEECH_QUALITY=/absolute/directory/with/english.aiff/russian.aiff/technical.aiff swift test --filter SpeechQualityTests`; `VOICETYPE_SPEECH_MODEL=v3` replays the previous model for comparison. Generate the public technical fixture with `say -v Samantha -o technical.aiff 'spec dot pie file.'`.
 - Installed-model smoke test: `VOICETYPE_MODEL_SMOKE=1 VOICETYPE_METALLIB=/Applications/VoiceType.app/Contents/Resources/mlx-swift_Cmlx.bundle/default.metallib VOICETYPE_SMOKE_AUDIO=/tmp/voicetype-smoke.aiff swift test --skip-build --filter LocalModelSmokeTests`
 - Packaging failure test: `python3 -m unittest discover -s Tests/PackagingTests`
 - Package: `./package_app.sh`

@@ -1,5 +1,26 @@
 # Dictation quality update
 
+## December 30, 2026: speech model switched to Parakeet Ultra
+
+**Change.** Speech recognition moved from Parakeet v3 (`int8V2`) to Parakeet Ultra, a further-trained v3 with the same design. FluidAudio went from 0.15.7 to 0.18.8, the update that Ultra needs. Polishing is unchanged.
+
+**Comparison** (Apple M5, 24 GB). Public FLEURS test recordings: one clip per sentence for short takes, and five clips joined with 0.4 s pauses for long ones (about 50 s). Language on Auto. These are read-aloud recordings, not the user's own voice or microphone. Numbers are word error rate, lower is better. The range is a 95% interval for Ultra's change in percentage points.
+
+| Takes | v3, as installed | v3, new library | Ultra, new library | Ultra vs installed |
+|---|---|---|---|---|
+| English, short (350) | 5.81% | 5.84% | **5.33%** | -0.85 to -0.14 |
+| English, long (40) | 7.94% | 8.03% | **6.48%** | -2.59 to -0.37 |
+| Russian, short (344) | 5.72% | 5.68% | **4.87%** | -1.28 to -0.45 |
+| Russian, long (40) | 6.01% | 5.90% | **4.93%** | -1.53 to -0.67 |
+
+**Lost phrases** (four or more words in a row missing, over all 774 takes): installed v3 9, Ultra 4. All were in long takes, where the library joins 15-second windows. One of Ultra's four was not lost by the installed version; it comes from the new library, since v3 on that library loses it too. Joined clips change speaker and volume, so real dictation may lose fewer.
+
+**Speed**, one setup at a time: short takes 0.07 s before and 0.05 s after; long takes about 0.2 s for both.
+
+**Mixed English and Russian in one recording** is weak on both models. Over 80 joined takes, installed v3 lost 56 phrases and Ultra 61, usually a whole sentence in one of the languages. That is not a clear difference, so it did not affect the choice. Silence, noise, a 0.3 s take and a 10-minute take behaved the same on both.
+
+TinyASR was also considered and rejected: its own benchmark shows more errors than Parakeet v3 on all 11 English and Russian sets.
+
 ## November 17, 2026: model-first Polished mode and model comparison
 
 **Problem.** Polished output felt rule-driven, because it was. Regex passes decided lists, spoken corrections and some grammar before the model saw the text. FluidAudio's native number normalizer turned "first" into "1st". A 14-check validator then discarded model edits that disagreed with those rules (for example `numbersChanged` when the model correctly wrote "first"), pasting the rules version instead. While GPU memory was bloated (see changelog), the model also timed out often, so many takes had no model involvement at all.
@@ -35,7 +56,7 @@ Accepted edits receive number, weekday, capitalization/name, filename, negation,
 
 Long single-block prose gets conservative paragraph formatting if the model omits it; existing paragraphs and lists are retained. Copied prose receives one trailing space, while stored history and literal filenames remain unchanged.
 
-## Recognition choice
+### Recognition choice (October 28)
 
 VoiceType retains Parakeet TDT v3 and selects its rebuilt `.int8V2` encoder. Upstream found that the original compressed encoder could corrupt words with certain trailing audio. The replacement corrected three published reproductions. This is a specific bug fix, not proof that it caused Nikita’s missing “Send” or that all recognition errors are solved. It is already supported by the pinned library, so no dependency update or custom runtime was needed. [Upstream fix](https://github.com/FluidInference/FluidAudio/pull/872), [Original issue](https://github.com/FluidInference/FluidAudio/issues/760).
 
@@ -59,7 +80,7 @@ Timing includes local fixture preparation/edit validation where applicable, excl
 
 Commands and fixture expectations are in `SPEC.md` and the quality test files. Local validation logs are under ignored `.build/final-quality-validation.log`, `.build/quality-validation.log` and `.build/model-smoke.log`; fixture text printed there is synthetic/public. Routine application logs never include transcript contents.
 
-## NVIDIA Nemotron 3.5 Transcribe
+### NVIDIA Nemotron 3.5 Transcribe (October 28)
 
 The October 28 release is **not** the earlier Nemotron 3.5 ASR Streaming 0.6B. The new model has 34B total parameters, around 4.3B active including its audio encoder, and supports English and Russian. NVIDIA reports long-form WER 10.98 versus Parakeet v3’s 13.37 under that benchmark. This is evidence for an accuracy candidate, not proof on short dictation or this Mac. Its current published compatibility lists NVIDIA hardware on Linux/Windows; a supported full-model integration in VoiceType’s Swift/CoreML/MLX stack was not established. We did not download or run it. [Official model card](https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Transcribe-30B-A4B).
 

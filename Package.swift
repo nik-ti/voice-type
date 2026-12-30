@@ -10,7 +10,7 @@ let package = Package(
         .executable(name: "VoiceType", targets: ["VoiceType"])
     ],
     dependencies: [
-        .package(url: "https://github.com/FluidInference/FluidAudio.git", from: "0.15.7"),
+        .package(url: "https://github.com/FluidInference/FluidAudio.git", from: "0.18.8"),
         .package(url: "https://github.com/ml-explore/mlx-swift", branch: "main"),
         .package(url: "https://github.com/ml-explore/mlx-swift-lm", branch: "main"),
         .package(url: "https://github.com/huggingface/swift-transformers", branch: "main")

@@ -7,7 +7,7 @@ import AVFoundation
 import FluidAudio
 #endif
 
-/// Speech-to-text via FluidAudio Parakeet TDT v3 (25 European languages,
+/// Speech-to-text via FluidAudio Parakeet Ultra (25 European languages,
 /// auto-detected unless a recognition language preference is supplied).
 class TranscriptionService: ObservableObject {
     @Published var isLoaded = false
@@ -18,10 +18,10 @@ class TranscriptionService: ObservableObject {
 #if canImport(FluidAudio)
     private var asrManager: AsrManager?
     private var audioConverter: AudioConverter?
-    private let encoderPrecision: ParakeetEncoderPrecision
+    private let modelVersion: AsrModelVersion
 
-    init(encoderPrecision: ParakeetEncoderPrecision = .int8V2) {
-        self.encoderPrecision = encoderPrecision
+    init(modelVersion: AsrModelVersion = .ultra) {
+        self.modelVersion = modelVersion
     }
 #endif
 
@@ -41,7 +41,8 @@ class TranscriptionService: ObservableObject {
             self.loadingStatus = "Loading speech model…"
         }
 
-        let models = try await AsrModels.downloadAndLoad(version: .v3, encoderPrecision: encoderPrecision, progressHandler: { [weak self] progress in
+        // encoderPrecision only matters when a test loads v3; Ultra ships a single encoder.
+        let models = try await AsrModels.downloadAndLoad(version: modelVersion, encoderPrecision: .int8V2, progressHandler: { [weak self] progress in
             Task { @MainActor in
                 self?.loadingProgress = 0.2 + progress.fractionCompleted * 0.75
                 self?.loadingStatus = "Loading speech model…"
@@ -56,7 +57,7 @@ class TranscriptionService: ObservableObject {
             self.loadingStatus = "Ready"
             self.isLoaded = true
         }
-        print("✅ Parakeet TDT v3 loaded")
+        print("✅ Speech model loaded")
 #else
         await MainActor.run { self.isLoaded = true }
 #endif
@@ -91,7 +92,7 @@ class TranscriptionService: ObservableObject {
         timing.mark("audio_conversion")
         let speechSamples = samples
 
-        print("🔄 TDT v3 transcribe (\(speechSamples.count) samples)…")
+        print("🔄 Speech model transcribe (\(speechSamples.count) samples)…")
         var decoderState = try TdtDecoderState()
         let result = try await asrManager.transcribe(
             speechSamples,

@@ -2,6 +2,12 @@
 
 Notable VoiceType changes, newest first. Earlier history is summarized from the git log.
 
+## 2026-12-30 — Speech model switched to Parakeet Ultra
+- Changed: speech recognition uses Parakeet Ultra instead of Parakeet v3, for fewer misheard words at the same speed. This needed FluidAudio 0.15.7 → 0.18.8. Its newer number writer also stops Regular mode dropping small words ("1 proton 1 electron" is now "1 proton and 1 electron").
+- Verified on this Mac (M5) with 774 public recordings: word errors English 5.81% → 5.33% short and 7.94% → 6.48% long; Russian 5.72% → 4.87% short and 6.01% → 4.93% long. Lost phrases fell from 9 to 4. Details in `docs/DICTATION_QUALITY.md`. Regular tests, packaging test, real-model speech replays and the smoke test pass. The polishing comparison and memory test were not re-run, because the polish model and its library did not change.
+- Remaining: not yet tried with the user's own microphone. One recording that switches between English and Russian sentences still often loses one language, as before. The v3 model (1 GB) stays in `~/Library/Application Support/FluidAudio/Models` for rollback.
+- Build note: after a FluidAudio update, a build error about `nemo_normalize_sentence_lang_with_options` means an old generated header is left in `.build/out/Products/*/include`; move `nemo_text_processing.h` and `module.modulemap` out of that folder.
+
 ## 2026-12-01 (later) — Smarter lookahead guessing; live draft tried and dropped
 - Changed: guesses come only from the dictated words (not the chat markers), and finding our place in the transcript ignores punctuation, so a comma the model adds no longer loses it. Guess size is all-or-one: 32 tokens after a hit, 1 after a miss, because on this Mac checking 8–33 tokens costs the same (~120 ms) while 1–2 costs a plain step (~45 ms).
 - Verified: all 42 comparison outputs identical to plain generation; mean 0.85 s → 0.63 s; 88 words 1.4 → 0.8 s, 117 words 3.6 → 1.85 s (plain was 4.8 s and 5.9 s). Memory test 0 MB growth.

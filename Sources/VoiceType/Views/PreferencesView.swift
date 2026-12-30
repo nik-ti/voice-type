@@ -129,7 +129,7 @@ struct AboutView: View {
                 .padding(.horizontal, 40)
 
             VStack(spacing: 8) {
-                Text("Speech: Parakeet TDT v3 (25 European languages)")
+                Text("Speech: Parakeet Ultra (25 European languages)")
                     .font(.caption)
                 Text("Polished Mode: \(LLMService.modelDisplayName) on-device")
                     .font(.caption)

@@ -14,13 +14,13 @@ VoiceType is a macOS menu-bar dictation app. Hold a hotkey, speak, and release t
 - Completed prose is copied with one trailing space so the next dictation does not run into it. History stays clean. Literal filenames are copied without a forced sentence period.
 - Spoken filenames and commands (`package dot json`, `Cloud. Md.` → `CLAUDE.md`), `quote … end quote`, “new line” and “new paragraph” are handled by the model in Polished mode.
 - Clear spoken enumerations (“number one… number two…”, “first… second… third…”, in English or Russian) become numbered lists in Polished mode. Ordinary sentences such as “my number one priority” stay prose.
-- English and Russian are supported; Parakeet v3 supports additional European languages. Quality varies by language and microphone.
+- English and Russian are supported; the speech model, Parakeet Ultra, supports 25 European languages in total. Quality varies by language and microphone.
 
 Grant Microphone and Accessibility permission when requested. If automatic paste is unavailable, the text stays on the clipboard for Command+V. Switching to another app during processing intentionally leaves the text copied instead of typing into the wrong app.
 
 Input selection is in Preferences. Auto follows the input selected in macOS System Settings. Choosing a microphone in VoiceType changes the Mac's default input once; the app does not switch it back and forth for every take. If the input changes during a take, VoiceType finishes that take using audio already captured; start a new recording for the new device.
 
-Preferences also has a **Recognition language** selector: Auto (the default), English, or Russian. Choose English to reduce Cyrillic guesses on short technical phrases such as `spec.py`; use Auto for mixed-language speech. The fixed choices prefer Latin or Cyrillic letters, so foreign names and filenames can be affected. This is a recognition hint, not a guarantee of correct spelling. Each recording keeps the language selected when it starts.
+Preferences also has a **Recognition language** selector: Auto (the default), English, or Russian. Choose English to reduce Cyrillic guesses on short technical phrases such as `spec.py`; use Auto if you use both languages. For whole sentences in both languages, make a separate recording for each: when one recording switches between them, the speech model often leaves out one language. The fixed choices prefer Latin or Cyrillic letters, so foreign names and filenames can be affected. This is a recognition hint, not a guarantee of correct spelling. Each recording keeps the language selected when it starts.
 
 ## Build and run
 
@@ -58,7 +58,7 @@ The pipeline is: stop capture → resample → speech recognition → basic clea
 
 The waiting limit is for polishing, **not a promise for total transcription time**. Recognition depends on take length, hardware and system load. Real microphone, idle and sleep/wake latency must be tested on the user's desktop.
 
-The speech model remains Parakeet v3, using the rebuilt linear INT8 encoder (`int8V2`) that fixes a documented upstream token-corruption case. Model downloads are automatic; the new grammar weights are approximately 2.3 GB and the rebuilt speech encoder approximately 0.6 GB. [Quality checks and model research](docs/DICTATION_QUALITY.md) explain what was measured and what remains unverified.
+The speech model is Parakeet Ultra, a further-trained Parakeet v3 with the same design. It replaced v3 on 2026-12-30 after making fewer mistakes on the same English and Russian recordings on this Mac. Model downloads are automatic; the new grammar weights are approximately 2.3 GB and the speech model approximately 0.6 GB. [Quality checks and model research](docs/DICTATION_QUALITY.md) explain what was measured and what remains unverified.
 
 In Regular mode, duration phrases are protected before native number normalization: `ten second video` becomes `10-second video`, rather than the incorrect `12th video`. Polished mode skips the native normalizer and lets the model write numbers.
 
@@ -81,7 +81,7 @@ History remains in `~/Library/Application Support/VoiceType/history.sqlite`; it 
 | `Sources/VoiceType/AppDelegate.swift` | Hotkeys and recording indicator |
 | `Sources/VoiceType/ViewModels/AppState.swift` | Session coordination, delivery, history |
 | `Sources/VoiceType/Services/AudioCaptureService.swift` | Microphone startup and routing |
-| `Sources/VoiceType/Services/TranscriptionService.swift` | FluidAudio Parakeet v3 recognition |
+| `Sources/VoiceType/Services/TranscriptionService.swift` | FluidAudio Parakeet Ultra recognition |
 | `Sources/VoiceType/Services/LLM/LLMService.swift` | Qwen loading, warmup, bounded polishing |
 | `Sources/VoiceType/Services/LLM/TranscriptLookaheadGenerator.swift` | Faster reply writing by checking guessed chunks |
 | `Sources/VoiceType/Services/LLM/CleanupInstructions.swift` | What the model is told to do, with worked examples |
